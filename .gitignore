@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# uv / virtualenv
+.venv/
+
+# logs / scratch
+*.log
+outputs/report_run.log
+data/interim/
+data/processed/
+
+# OS
+.DS_Store

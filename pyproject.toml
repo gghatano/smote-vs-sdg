@@ -1,0 +1,43 @@
+[project]
+name = "cad-synth"
+version = "0.1.0"
+description = "SMOTE vs synthetic data generation comparison on the Z-Alizadeh Sani CAD dataset"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { text = "MIT" }
+
+# Versions are pinned (==) for full reproducibility. See uv.lock for the
+# complete resolved transitive graph.
+dependencies = [
+    "pandas==2.3.3",
+    "numpy==2.4.6",
+    "scipy==1.17.1",
+    "scikit-learn==1.9.0",
+    "imbalanced-learn==0.14.2",
+    "sdv==1.37.2",
+    "sdmetrics==0.28.0",
+    "xgboost==3.2.0",
+    "lightgbm==4.6.0",
+    "matplotlib==3.11.0",
+    "seaborn==0.13.2",
+    "pyyaml==6.0.1",
+    "ucimlrepo==0.0.7",
+    "rich==15.0.0",
+    "joblib==1.5.3",
+    "openpyxl==3.1.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.4.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cad_synth"]
+
+[tool.uv]
+package = true
