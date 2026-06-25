@@ -1,93 +1,118 @@
-# cad-imbalance-synth — SMOTE vs Synthetic Data Generation on Z-Alizadeh Sani
+# cad-imbalance-synth — Z-Alizadeh Sani データセットにおける SMOTE と合成データ生成の比較
 
-Leakage-safe comparison of **SMOTE-family oversampling** and **tabular synthetic
-data generation** (Gaussian Copula / CTGAN / TVAE) for imbalanced classification
-on the **Z-Alizadeh Sani coronary artery disease dataset** (303 patients).
+**SMOTE 系オーバーサンプリング**と**表形式データの合成生成**（Gaussian Copula / CTGAN / TVAE）を、
+**リーク防止を徹底した交差検証**のもとで比較する実験プロジェクトです。対象は
+**Z-Alizadeh Sani 冠動脈疾患データセット**（患者303名）。
 
-> ⚠️ This is a **comparative ML benchmark on a public dataset**. No claim of
-> diagnostic validity, clinical usefulness, deployability, or patient-level
-> privacy protection is made. See *Limitations*.
+> ⚠️ 本リポジトリは**公開データセットを用いた機械学習手法の比較ベンチマーク**です。
+> 診断的有効性・臨床的有用性・実運用可能性・患者レベルのプライバシー保護について、
+> いかなる主張も行いません（後述「制約」参照）。
 
-## 1. Project overview
+📊 **公開レポート（GitHub Pages）**: https://gghatano.github.io/smote-vs-sdg/
 
-The dataset has 303 records and ~54 features, with class counts **CAD = 216 /
-Normal = 87**. The minority class is therefore **`Normal`**, not `CAD`. We model
-the minority (`Normal`) as the positive class (`label_orientation:
-normal_positive`) and frame the task as *imbalanced tabular resampling*, not
-"disease detection sensitivity".
+---
 
-We compare, under identical repeated stratified cross-validation:
+## 1. プロジェクト概要
 
-- **No augmentation**: `none`, `class_weight_balanced`
-- **SMOTE family**: `smote`, `smotenc`, `borderline_smote`, `adasyn`
-  (+ `random_oversampling`, `svm_smote`, `smote_tomek`, `smote_enn` in `full`)
-- **Synthetic generation (SDV)**: `gaussian_copula`, `ctgan`, `tvae`
+データセットは303レコード・約54特徴量で、クラス構成は **CAD = 216 / Normal = 87**。
+したがって**少数クラスは `CAD` ではなく `Normal`** です。本実験では少数クラス補正として自然な
+`Normal` を正例（`label_orientation: normal_positive`）とし、課題を「疾患検出の感度改善」ではなく
+**不均衡表形式データのリサンプリング比較**として設計しています。
 
-across `logistic_regression`, `random_forest`, `xgboost` (+ `lightgbm`,
-`svm_rbf` in `full`), measuring classification performance, calibration,
-synthetic-data fidelity, and memorization/privacy proxies.
+同一の reps 付き層化交差検証のもとで、以下を比較します。
 
-The central question (hypotheses H1–H3): on only 303 records, do deep generators
-(CTGAN/TVAE) beat the lightweight statistical generator (Gaussian Copula) or
-classical SMOTE — or does small-data instability dominate?
+- **無拡張**: `none`, `class_weight_balanced`
+- **SMOTE 系**: `smote`, `smotenc`, `borderline_smote`, `adasyn`
+  （`full` では `random_oversampling`, `svm_smote`, `smote_tomek`, `smote_enn` も）
+- **合成生成（SDV）**: `gaussian_copula`, `ctgan`, `tvae`
 
-## 2. Dataset acquisition
+分類器は `logistic_regression`, `random_forest`, `xgboost`（`full` では `lightgbm`, `svm_rbf` も）。
+分類性能・確率校正・合成データの忠実度（fidelity）・記憶／プライバシー代理指標を測定します。
 
-Primary source is UCI ML Repository id **412** (Z-Alizadeh Sani). The loader
-(`src/cad_synth/data.py`) tries, in order:
+中心的な問い（仮説 H1〜H3）: わずか303件で、深層生成モデル（CTGAN/TVAE）は軽量な統計的生成
+（Gaussian Copula）や古典的 SMOTE を上回るのか、それとも小規模データの不安定さが支配するのか。
 
-1. A **local raw snapshot** in `data/raw/` (`z_alizadeh_sani.xlsx`/`.csv`).
-2. `ucimlrepo.fetch_ucirepo(id=412)` if network access is available.
+## 2. 主要な結果（要約）
 
-> Note: some execution environments block `archive.ics.uci.edu` at the network
-> policy. This repo therefore ships a local snapshot taken from a public mirror
-> whose record count (303) and class structure (Cad 216 / Normal 87) match UCI
-> exactly. To refresh from UCI where allowed:
-> `python -c "from ucimlrepo import fetch_ucirepo; fetch_ucirepo(id=412)"`.
+`configs/report.yaml`（5×5 CV・9手法 incl. CTGAN/TVAE・3モデル＝675 fold 評価）の結果。
+主要指標は **PR-AUC（Average Precision）**（少数クラスが正例のため）。
 
-## 3. Setup
+| 順位 | 手法 | PR-AUC（平均） | 所見 |
+|---|---|---|---|
+| 1 | **tvae** | **0.854** | SMOTE を全モデルで有意に上回るが、**記憶バイアス**が強い（下記）|
+| 2 | none | 0.845 | 無拡張が2位。拡張の利得は限定的（ROC-AUC≈0.93で元々分離良好）|
+| 3 | smotenc | 0.843 | SMOTE 系で最良・最も安全な改善シグナル |
+| 4 | class_weight_balanced | 0.842 | 分類器側の不均衡対応も同等 |
+| 5 | smote | 0.831 | 基準 |
+| 6 | adasyn | 0.830 | |
+| 7 | borderline_smote | 0.828 | |
+| 8 | **gaussian_copula** | 0.820 | **SMOTE 未満（H2 不成立）**。ただし重複ゼロ・最高 DCR で最も安全 |
+| 9 | **ctgan** | 0.782 | 全モデルで最下位（n=303 でデータ不足）|
 
-Reproducible environment via **[uv](https://docs.astral.sh/uv/)** with fully
-pinned versions (`pyproject.toml` + `uv.lock`):
+**重要な但し書き（TVAE の記憶バイアス）**: TVAE は PR-AUC で最良ですが、合成行の
+**距離-to-最近傍実レコード（DCR）平均が最小（3.84 / GC 6.17 / CTGAN 7.03）**、
+**39% が閾値内**、**カテゴリ準重複率 55%** であり、実データを強く「記憶」しています。
+その利得は近似コピーで水増しされている可能性が高く、安全な勝者とは言えません。
+
+**結論（Pattern B → C のニュアンス）**: SMOTE を統計的に上回る唯一の手法（TVAE）は記憶に依存し、
+安全な生成モデル（Gaussian Copula・CTGAN）は SMOTE を上回りません。**n=303 では、合成生成が
+SMOTE や無拡張に対して明確かつ安全な優位をもたらすとは言えず**、utility と fidelity/privacy の
+トレードオフ（H4）が支配的です。実務的には `smotenc` または `class_weight` が安全な選択です。
+
+## 3. データの取得
+
+主データソースは UCI ML Repository の id **412**（Z-Alizadeh Sani）。ローダ
+（`src/cad_synth/data.py`）は次の順で試行します。
+
+1. `data/raw/` 内の**ローカルスナップショット**（`z_alizadeh_sani.xlsx`/`.csv`）
+2. ネットワークが利用可能なら `ucimlrepo.fetch_ucirepo(id=412)`
+
+> 注: 一部の実行環境ではネットワークポリシーにより `archive.ics.uci.edu` が遮断されます。
+> そのため本リポジトリは、レコード数（303）・クラス構成（Cad 216 / Normal 87）が UCI と一致する
+> 公開ミラー由来のローカルスナップショットを同梱しています。UCI から再取得する場合は
+> `python -c "from ucimlrepo import fetch_ucirepo; fetch_ucirepo(id=412)"`。
+
+## 4. セットアップ
+
+**[uv](https://docs.astral.sh/uv/)** によりバージョン完全固定（`pyproject.toml` + `uv.lock`）で
+再現可能な環境を構築します。
 
 ```bash
-uv sync --extra dev          # creates .venv from the pinned lockfile
+uv sync --extra dev          # 固定された lockfile から .venv を作成
 uv run python -c "import cad_synth; print(cad_synth.__version__)"
 ```
 
-pip fallback (also pinned):
+pip フォールバック（同じく固定版）:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## 4. How to run the fast experiment (smoke test)
+## 5. 高速実験の実行（スモークテスト）
 
 ```bash
-uv run python experiments/run_single.py --task profile       # data profile
+uv run python experiments/run_single.py --task profile       # データプロファイル
 uv run python experiments/run_experiment.py --config configs/fast.yaml
 ```
 
-`fast.yaml` (3×2 CV, 4 methods, 2 models) finishes in well under a minute and
-satisfies the minimum acceptance criteria.
+`fast.yaml`（3×2 CV・4手法・2モデル）は1分未満で完了し、最小受け入れ基準を満たします。
 
-## 5. How to run the full experiment
+## 6. 本実験の実行
 
 ```bash
-# Comprehensive run used for the shipped report (5x5 CV, 9 methods, 3 models,
-# incl. CTGAN/TVAE) — ~10 minutes:
+# 公開レポート用の包括的設定（5x5 CV・9手法・3モデル, CTGAN/TVAE 含む）— 約20分:
 uv run python experiments/run_experiment.py --config configs/report.yaml
 
-# Canonical heavier configs:
-uv run python experiments/run_experiment.py --config configs/default.yaml  # 5x10, 3 ratios
-uv run python experiments/run_experiment.py --config configs/full.yaml     # 5x20, full grid
+# より重い標準/フル設定:
+uv run python experiments/run_experiment.py --config configs/default.yaml  # 5x10・3比率
+uv run python experiments/run_experiment.py --config configs/full.yaml     # 5x20・全手法/全モデル
 
-# Summaries:
+# 集計:
 uv run python experiments/summarize_results.py --input outputs/metrics/fold_metrics.csv
 ```
 
-Outputs land in `outputs/`:
+出力は `outputs/` に保存されます。
 
 ```
 outputs/
@@ -98,67 +123,63 @@ outputs/
   reports/   experiment_report.md, data_profile.md, experiment_report.html
 ```
 
-### Build the HTML report
+### HTML レポートの生成
 
 ```bash
 uv run python experiments/build_report_html.py
-# -> outputs/reports/experiment_report.html  (standalone, figures embedded)
+# -> outputs/reports/experiment_report.html  （図を埋め込んだスタンドアロンHTML）
 ```
 
-### View on GitHub Pages
+### GitHub Pages での公開（Actions デプロイ）
 
-A snapshot of the report is published at `docs/index.html`. Enable it once via
-**Settings → Pages → Build and deployment → Source: "Deploy from a branch" →
-Branch: `main` / `/docs` → Save**. It will then be served at:
+Pages の Source を **「GitHub Actions」** に設定すると、`main` への push 時に
+`.github/workflows/deploy-pages.yml` が `docs/` を自動デプロイします。
+公開URL: **https://gghatano.github.io/smote-vs-sdg/**
 
+レポートを更新したら、スナップショットを差し替えてコミット/プッシュすれば Pages も更新されます。
+
+```bash
+cp outputs/reports/experiment_report.html docs/index.html
+git add docs/index.html && git commit -m "Update published report" && git push
 ```
-https://gghatano.github.io/smote-vs-sdg/
-```
 
-To refresh the published page after a new run: `cp outputs/reports/experiment_report.html docs/index.html` and commit.
+## 7. 結果の解釈方法
 
-## 6. How to interpret results
+主要指標は **PR-AUC（Average Precision）**（正例が少数クラスのとき適切）。レポートは結果を
+次の4パターンに分類します（SPEC §24）。
 
-The primary metric is **PR-AUC (Average Precision)** — appropriate when the
-positive class is the minority. The report classifies the outcome into one of
-four patterns (SPEC §24):
-
-| Pattern | Meaning |
+| パターン | 意味 |
 |---|---|
-| **A** | Gaussian Copula > SMOTE → lightweight statistical synthesis wins on small data |
-| **B** | CTGAN / TVAE > SMOTE → deep generators capture non-linear dependence (check memorization) |
-| **C** | SMOTE remains best → deep generators are data-starved at n=303 |
-| **D** | class_weight / threshold tuning best → classifier-side imbalance handling suffices |
+| **A** | Gaussian Copula > SMOTE → 小規模データでは軽量な統計的生成が有利 |
+| **B** | CTGAN / TVAE > SMOTE → 生成モデルが非線形依存を捕捉（記憶リスク要確認）|
+| **C** | SMOTE が最良 → n=303 では深層生成モデルがデータ不足 |
+| **D** | class_weight / threshold tuning が最良 → 分類器側の不均衡対応で十分 |
 
-Read improvements against confidence intervals: a few-thousandths PR-AUC gap that
-sits inside overlapping CIs is **no reliable difference** at n=303. The paired
-Wilcoxon table (`statistical_tests.csv`) compares each method to SMOTE per fold;
-because CV folds are not independent, treat p-values as indicative.
+改善は信頼区間と併せて読んでください。数千分の一の PR-AUC 差が重なる CI 内に収まる場合、
+n=303 では**有意な差ではない**と解釈します。`statistical_tests.csv` は各手法と SMOTE の
+fold 単位ペア比較（Wilcoxon）です。CV fold は完全独立ではないため、p 値は示唆的に扱います。
 
-The synthetic-quality section separates **fidelity** (does the synthetic data
-look real?) from **utility** (does it help the classifier?) — these can diverge
-(H4) — and reports **memorization proxies** (exact-duplicate rate,
-distance-to-closest-record) because deep generators on tiny data can copy rows.
+合成品質セクションでは **fidelity（本物らしさ）** と **utility（分類への寄与）** を分けて評価し
+（両者は乖離しうる, H4）、小規模データでは深層生成モデルが行をコピーしうるため
+**記憶代理指標**（完全重複率・最近傍距離 DCR）も報告します。
 
-## 7. Limitations
+## 8. 制約
 
-- **Small dataset (n=303)**: CTGAN/TVAE are data-starved; their results are
-  treated cautiously, with duplicate / nearest-neighbour inspection.
-- **Class orientation**: the minority is `Normal`, so oversampling does **not**
-  directly improve CAD-detection sensitivity. A `cad_positive` orientation is
-  available as a sensitivity analysis.
-- **No formal privacy guarantee**: privacy numbers are proxies, not DP bounds,
-  and we do not run a real membership-inference attack.
-- **No clinical claims**: public-benchmark ML comparison only.
+- **小規模データ（n=303）**: CTGAN/TVAE はデータ不足。結果は慎重に扱い、重複/最近傍を点検。
+- **クラス方向**: 少数クラスは `Normal` のため、オーバーサンプリングは CAD 検出感度を直接改善しない。
+  感度分析として `cad_positive` 方向も利用可能。
+- **プライバシー保証なし**: 指標は代理であり差分プライバシー保証ではない。実際の
+  membership inference attack も行わない。
+- **臨床的主張なし**: 公開ベンチマーク上の比較のみ。
 
-## Leakage prevention (design guarantee)
+## リーク防止（設計上の保証）
 
-All imputation, encoding, scaling, resampling, synthetic generation, threshold
-tuning and calibration are fit **inside each training fold only**; the test fold
-is never seen during augmentation or preprocessing. Synthesizers are fit on the
-training fold and reused across models (never re-fit per model). See SPEC §19.
+欠損補完・エンコーディング・スケーリング・リサンプリング・合成生成・閾値調整・確率校正は、
+すべて**各 training fold 内でのみ** fit します。test fold は拡張・前処理の学習に一切使われません。
+synthesizer は fold ごとに1回学習し、モデル間で再利用します（モデルごとに再学習しません）。
+詳細は SPEC §19。
 
-## Repository layout
+## リポジトリ構成
 
 ```
 configs/         fast.yaml, default.yaml, report.yaml, full.yaml
@@ -167,7 +188,9 @@ src/cad_synth/   data, preprocessing, split, models, samplers, synthesizers,
 experiments/     run_experiment.py, run_single.py, summarize_results.py,
                  build_report_html.py
 tests/           test_data, test_preprocessing, test_samplers, test_evaluation
+docs/            index.html（Pages 公開用スナップショット）
 outputs/         metrics, figures, synthetic_samples, reports
+.github/workflows/deploy-pages.yml   GitHub Pages 自動デプロイ
 ```
 
-See `SPEC.md` for the full specification.
+完全な仕様は `SPEC.md` を参照してください。
