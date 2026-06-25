@@ -105,6 +105,18 @@ uv run python experiments/build_report_html.py
 # -> outputs/reports/experiment_report.html  (standalone, figures embedded)
 ```
 
+### View on GitHub Pages
+
+A snapshot of the report is published at `docs/index.html`. Enable it once via
+**Settings → Pages → Build and deployment → Source: "Deploy from a branch" →
+Branch: `main` / `/docs` → Save**. It will then be served at:
+
+```
+https://gghatano.github.io/smote-vs-sdg/
+```
+
+To refresh the published page after a new run: `cp outputs/reports/experiment_report.html docs/index.html` and commit.
+
 ## 6. How to interpret results
 
 The primary metric is **PR-AUC (Average Precision)** — appropriate when the
