@@ -137,6 +137,38 @@ SMOTE vs 合成生成 / 手法の解説 / 解釈・制約 / エンジニアリ�
 各図を base64 で埋め込んだ単一ファイルを出力します。
 JavaScript 無効時も全タブが縦積みで表示され、内容はすべて読めます。
 
+## 7. 複数データセットでの比較（別データでの追試）
+
+同一の実験設計を、性質の異なる不均衡二値分類データセットに適用して比較できます。
+対応データセット（`data.py` の `DATASETS` レジストリ）:
+
+| name | データセット | n | 型 | 少数クラス |
+|---|---|---|---|---|
+| `z_alizadeh_sani` | Z-Alizadeh Sani 冠動脈疾患 | 303 | 数値+カテゴリ | Normal (28.7%) |
+| `pima` | Pima Indians 糖尿病 | 768 | 全数値 | 1 (34.9%) |
+| `german_credit` | German Credit 信用リスク | 1000 | 数値+カテゴリ（混在） | bad (30.0%) |
+| `heart_disease` | Heart Disease (Cleveland) | 303 | 数値コード | 0 (45.5%) |
+
+```bash
+# 追加データセットのスナップショットを data/raw/ に取得（オフライン再現用）
+uv run python scripts/fetch_datasets.py
+
+# 各データセットで report 相当の実験を実行（出力は outputs/<dataset>/ 配下）
+uv run python experiments/run_experiment.py --config configs/report_pima.yaml
+uv run python experiments/run_experiment.py --config configs/report_german_credit.yaml
+uv run python experiments/run_experiment.py --config configs/report_heart_disease.yaml
+
+# 全データセットを横断する統合比較レポートを生成
+uv run python experiments/build_comparison_html.py
+# -> outputs/reports/comparison_report.html
+```
+
+統合比較レポートは、データセット一覧・手法別 PR-AUC の横断比較表・横断バーチャート・
+データセット別の詳細タブ（ランキング / SMOTE比 / 合成品質 / 図）・手法の解説・
+エンジニアリングノートをタブ構成でまとめます。公開ページ
+（`docs/index.html`）はこの比較レポート、`docs/z_alizadeh_sani.html` は
+Z-Alizadeh Sani の詳細レポートです。
+
 ### GitHub Pages での公開（Actions デプロイ）
 
 Pages の Source を **「GitHub Actions」** に設定すると、`main` への push 時に
@@ -150,7 +182,7 @@ cp outputs/reports/experiment_report.html docs/index.html
 git add docs/index.html && git commit -m "Update published report" && git push
 ```
 
-## 7. 結果の解釈方法
+## 8. 結果の解釈方法
 
 主要指標は **PR-AUC（Average Precision）**（正例が少数クラスのとき適切）。レポートは結果を
 次の4パターンに分類します（SPEC §24）。
@@ -170,7 +202,7 @@ fold 単位ペア比較（Wilcoxon）です。CV fold は完全独立ではな�
 （両者は乖離しうる, H4）、小規模データでは深層生成モデルが行をコピーしうるため
 **記憶代理指標**（完全重複率・最近傍距離 DCR）も報告します。
 
-## 8. 制約
+## 9. 制約
 
 - **小規模データ（n=303）**: CTGAN/TVAE はデータ不足。結果は慎重に扱い、重複/最近傍を点検。
 - **クラス方向**: 少数クラスは `Normal` のため、オーバーサンプリングは CAD 検出感度を直接改善しない。
@@ -189,14 +221,19 @@ synthesizer は fold ごとに1回学習し、モデル間で再利用します�
 ## リポジトリ構成
 
 ```
-configs/         fast.yaml, default.yaml, report.yaml, full.yaml
+configs/         fast.yaml, default.yaml, report.yaml, full.yaml,
+                 report_pima.yaml, report_german_credit.yaml, report_heart_disease.yaml
+scripts/         fetch_datasets.py（追加データセットの取得）
 src/cad_synth/   data, preprocessing, split, models, samplers, synthesizers,
                  evaluation, calibration, privacy, reporting, utils
 experiments/     run_experiment.py, run_single.py, summarize_results.py,
-                 build_report_html.py
+                 build_report_html.py, build_comparison_html.py
 tests/           test_data, test_preprocessing, test_samplers, test_evaluation
-docs/            index.html（Pages 公開用スナップショット）
-outputs/         metrics, figures, synthetic_samples, reports
+data/raw/        z_alizadeh_sani.xlsx, pima_indians_diabetes.csv,
+                 german_credit.csv, heart_disease_cleveland.csv
+docs/            index.html（統合比較レポート）, z_alizadeh_sani.html（詳細レポート）
+outputs/         metrics, figures, synthetic_samples, reports,
+                 pima/, german_credit/, heart_disease/（データセット別出力）
 .github/workflows/deploy-pages.yml   GitHub Pages 自動デプロイ
 ```
 
