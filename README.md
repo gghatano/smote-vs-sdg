@@ -120,7 +120,7 @@ outputs/
              statistical_tests.csv, synthetic_quality.csv, fold_predictions.csv
   figures/   pr_auc_boxplot.png, roc_auc_boxplot.png, brier_score_boxplot.png, ...
   synthetic_samples/  fold_0_<method>_r1.0.csv
-  reports/   experiment_report.md, data_profile.md, experiment_report.html
+  reports/   experiment_report.md, engineering_notes.md, data_profile.md, experiment_report.html
 ```
 
 ### HTML レポートの生成
@@ -129,6 +129,12 @@ outputs/
 uv run python experiments/build_report_html.py
 # -> outputs/reports/experiment_report.html  （図を埋め込んだスタンドアロンHTML）
 ```
+
+レポートは**タブ構成の日本語HTML**として生成されます（概要 / 実験設計 / 主要な結果 /
+SMOTE vs 合成生成 / 解釈・制約 / エンジニアリング・前処理 / 図）。ビルダーは
+`experiment_report.md`・`engineering_notes.md`（前処理パイプライン等の実装詳細）・
+`data_profile.md` を読み込み、各図を base64 で埋め込んだ単一ファイルを出力します。
+JavaScript 無効時も全タブが縦積みで表示され、内容はすべて読めます。
 
 ### GitHub Pages での公開（Actions デプロイ）
 
