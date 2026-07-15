@@ -1,32 +1,32 @@
-# Data Profile — Z-Alizadeh Sani CAD Dataset
+# データプロファイル — Z-Alizadeh Sani CAD データセット
 
-**Source:** `data/raw/z_alizadeh_sani.xlsx` · **Patients:** 303 · **Columns:** 56 (55 features + target `Cath`)
-**Missing values:** 0 (dataset is fully complete — no imputation required).
+**ソース:** `data/raw/z_alizadeh_sani.xlsx` · **患者数:** 303 · **カラム数:** 56（55特徴量 + ターゲット `Cath`）
+**欠損値:** 0（データセットは完全に揃っており、補完は不要）。
 
-## 1. Structure and column types
+## 1. 構造とカラム型
 
-- **Shape:** 303 rows × 56 columns.
-- **Dtypes as loaded:** 22 `object` (string) columns, 34 numeric (`int64`/`float64`).
-- For modelling, columns split into:
-  - **Continuous numeric (21):** Age, Weight, Length, BMI, BP, PR, FBS, CR, TG, LDL, HDL, BUN, ESR, HB, K, Na, WBC, Lymph, Neut, PLT, EF-TTE.
-  - **Categorical / binary (34):** 22 string columns (Sex, Obesity, CRF, CVA, Airway disease, Thyroid Disease, CHF, DLP, Dyspnea, Atypical, Nonanginal, Exertional CP, LowTH Ang, VHD, BBB, murmurs, LVH, etc.) plus 11 integer-coded binary flags (DM, HTN, Current Smoker, EX-Smoker, FH, Edema, Typical Chest Pain, Q Wave, St Elevation, St Depression, Tinversion). Function Class (0–3) and Region RWMA (0–4) are low-cardinality ordinal integers; VHD and BBB are multi-level strings.
+- **形状:** 303行 × 56列。
+- **読み込み時の dtype:** 22列が `object`（文字列）、34列が数値（`int64`/`float64`）。
+- モデリングにあたり、カラムは以下に分類される。
+  - **連続数値（21）:** Age, Weight, Length, BMI, BP, PR, FBS, CR, TG, LDL, HDL, BUN, ESR, HB, K, Na, WBC, Lymph, Neut, PLT, EF-TTE。
+  - **カテゴリ/二値（34）:** 22列の文字列カラム（Sex, Obesity, CRF, CVA, Airway disease, Thyroid Disease, CHF, DLP, Dyspnea, Atypical, Nonanginal, Exertional CP, LowTH Ang, VHD, BBB, murmurs, LVH など）に加え、11列の整数コード化された二値フラグ（DM, HTN, Current Smoker, EX-Smoker, FH, Edema, Typical Chest Pain, Q Wave, St Elevation, St Depression, Tinversion）。Function Class（0–3）と Region RWMA（0–4）は低カーディナリティの順序整数であり、VHD と BBB は多水準の文字列である。
 
-These integer-coded binary flags are **numeric in dtype but categorical in meaning** — they must be flagged as categorical for any SMOTE/synthesis pipeline so values stay in {0,1}.
+これらの整数コード化された二値フラグは、**dtype としては数値だが意味的にはカテゴリ**であり、値を {0,1} に保つため、あらゆる SMOTE/合成生成パイプラインではカテゴリとして明示する必要がある。
 
-## 2. Target distribution and imbalance
+## 2. ターゲット分布と不均衡
 
-| Class | n | Share |
+| クラス | n | 割合 |
 |-------|----|-------|
-| Cad (majority) | 216 | 71.3% |
-| Normal (minority / positive) | 87 | 28.7% |
+| Cad（多数派） | 216 | 71.3% |
+| Normal（少数派 / 正例） | 87 | 28.7% |
 
-**Imbalance ratio ≈ 2.48 : 1** (Cad : Normal). `Normal` is the minority class and is treated as the positive class in the downstream experiment. This is the class oversampling/synthesis must augment.
+**不均衡比 ≈ 2.48 : 1**（Cad : Normal）。`Normal` は少数クラスであり、下流の実験では正例として扱われる。これがオーバーサンプリング/合成によって拡張すべきクラスである。
 
-## 3. Key numeric features by class
+## 3. クラス別の主要な数値特徴量
 
-mean ± std overall, then per class, with Cohen's *d* (Cad − Normal). |d| > 0.5 ≈ medium separation.
+全体の平均 ± 標準偏差、続いてクラス別、そして Cohen's *d*（Cad − Normal）。|d| > 0.5 はおよそ中程度の分離を意味する。
 
-| Feature | Mean | Std | Cad mean | Normal mean | Cohen's d |
+| 特徴量 | 平均 | 標準偏差 | Cad 平均 | Normal 平均 | Cohen's d |
 |---------|------|-----|----------|-------------|-----------|
 | Age    | 58.90 | 10.39 | 61.25 | 53.06 | **+0.84** |
 | BMI    | 27.25 | 4.10  | 27.05 | 27.75 | -0.17 |
@@ -39,13 +39,13 @@ mean ± std overall, then per class, with Cohen's *d* (Cad − Normal). |d| > 0.
 | ESR    | 19.46 | 15.94 | 21.26 | 14.99 | +0.40 |
 | HB     | 13.15 | 1.61  | 13.11 | 13.26 | -0.09 |
 
-**Best numeric separators:** Age (Cad patients ~8 yrs older), low EF-TTE (reduced ejection fraction in Cad), elevated BP, and elevated FBS/ESR. LDL, HDL, HB, BMI show essentially no class separation.
+**最も分離のよい数値特徴量:** Age（Cad 患者は約8歳年上）、低い EF-TTE（Cad では駆出率（EF）の低下）、高い BP、そして高い FBS/ESR。LDL, HDL, HB, BMI はクラス間でほとんど分離しない。
 
-## 4. Key categorical / binary features by class
+## 4. クラス別の主要なカテゴリ/二値特徴量
 
-Prevalence (% positive) overall and within each class.
+全体および各クラス内での陽性率（% positive）。
 
-| Feature | Overall % | Cad % | Normal % |
+| 特徴量 | 全体 % | Cad % | Normal % |
 |---------|-----------|-------|----------|
 | Sex = Male | 58.1 | 60.2 | 52.9 |
 | DM = 1 | 29.7 | 37.0 | 11.5 |
@@ -55,31 +55,31 @@ Prevalence (% positive) overall and within each class.
 | FH = 1 | 15.8 | 16.7 | 13.8 |
 | **Region RWMA > 0** | 28.4 | **38.0** | **4.6** |
 
-**Strongest categorical separators:** Typical Chest Pain (71% in Cad vs 12% in Normal) and Region RWMA > 0 (38% vs 5%) are by far the most discriminative single features in the dataset. DM and HTN are also markedly more prevalent in Cad. Sex, smoking and family history are weak separators.
+**最も分離のよいカテゴリ特徴量:** Typical Chest Pain（Cad で71%に対し Normal で12%）と Region RWMA > 0（38% 対 5%）は、データセット中で群を抜いて識別力の高い単一特徴量である。DM と HTN も Cad で顕著に多い。Sex, 喫煙, 家族歴は分離が弱い。
 
-## 5. Numeric correlations
+## 5. 数値相関
 
-Most numeric features are weakly correlated. Pairs with |r| ≥ 0.4:
+大半の数値特徴量は相関が弱い。|r| ≥ 0.4 のペア:
 
-| Pair | r |
+| ペア | r |
 |------|----|
 | Lymph ↔ Neut | **-0.92** |
 | Weight ↔ BMI | +0.73 |
 | CR ↔ BUN | +0.51 |
 | Weight ↔ Length | +0.46 |
 
-Lymph/Neut are near-perfectly negatively correlated (they are complementary differential-count percentages summing toward ~100), and Weight/BMI are mechanically linked (BMI is derived from Weight and Length). These redundancies matter for correlation-aware synthesizers and for avoiding feature leakage. See `eda_correlation_heatmap.png`.
+Lymph/Neut はほぼ完全な負の相関を示し（両者は合計がおよそ100%になる相補的な白血球分画のパーセンテージである）、Weight/BMI は機構的に連動している（BMI は Weight と Length から導出される）。これらの冗長性は、相関を考慮する合成生成器や特徴量リークの回避において重要である。`eda_correlation_heatmap.png` を参照。
 
-## 6. Data-quality notes for SMOTE / synthetic generation
+## 6. SMOTE / 合成生成に向けたデータ品質メモ
 
-- **Mixed feature types.** 22 string categoricals + 11 integer-coded binaries + low-cardinality ordinals (Function Class, Region RWMA, VHD, BBB) mixed with continuous labs. Vanilla SMOTE assumes continuous Euclidean space; it will interpolate fractional values on binary/categorical columns unless SMOTE-NC (or a categorical-aware synthesizer) is used. Encode and declare categorical columns explicitly.
-- **One constant column:** `Exertional CP` is 100% 'N' — zero variance, should be dropped (carries no information and breaks some metrics).
-- **Several near-constant columns (≥97% one value):** CRF, CVA, Thyroid Disease, CHF (99.7%), Weak Peripheral Pulse, Diastolic Murmur, LowTH Ang (99.3%), Poor R Progression. These rare binaries are hard to reproduce faithfully when synthesizing the minority class and can inflate apparent fidelity; watch for mode-collapse to the majority value.
-- **Skewed / heavy-tailed labs with outliers** (IQR rule): TG (16 outliers, max 1050), FBS (30, max 400), Na (15, max 156), ESR, PLT (max 742), WBC (max 18000). Generators may need these constrained or log-handled to avoid implausible synthetic values; SMOTE interpolation will pull samples toward these extremes.
-- **Mechanical redundancy:** Weight/Length/BMI and Lymph/Neut encode derivable relationships — synthetic samples that violate them (e.g., BMI inconsistent with Weight/Length) are an easy fidelity check.
-- **No missing data**, so generators and SMOTE need no imputation step; differences vs. real data will come purely from the generative model, not from imputation noise.
+- **混在する特徴量型。** 22列の文字列カテゴリ + 11列の整数コード化二値 + 低カーディナリティの順序変数（Function Class, Region RWMA, VHD, BBB）が連続値の検査値と混在する。素の SMOTE は連続なユークリッド空間を仮定するため、SMOTE-NC（またはカテゴリを認識できる合成生成器）を用いない限り、二値/カテゴリのカラムに小数値を補間してしまう。カテゴリのカラムは明示的にエンコードして宣言すること。
+- **定数カラムが1つ:** `Exertional CP` は100%が 'N' であり、分散がゼロで削除すべきである（情報を持たず、一部の指標を破綻させる）。
+- **準定数に近いカラムが複数（1つの値が≥97%）:** CRF, CVA, Thyroid Disease, CHF（99.7%）, Weak Peripheral Pulse, Diastolic Murmur, LowTH Ang（99.3%）, Poor R Progression。これらの稀な二値変数は、少数クラスを合成する際に忠実に再現するのが難しく、見かけ上の忠実度を過大に見せることがある。多数派の値へのモード崩壊に注意する。
+- **歪んだ/裾の重い検査値と外れ値**（IQR ルール）: TG（外れ値16件, 最大1050）, FBS（30件, 最大400）, Na（15件, 最大156）, ESR, PLT（最大742）, WBC（最大18000）。生成器は非現実的な合成値を避けるため、これらを制約するか対数処理する必要があるかもしれない。SMOTE の補間はサンプルをこれらの極値へ引き寄せる。
+- **機構的な冗長性:** Weight/Length/BMI と Lymph/Neut は導出可能な関係を符号化している。これらに反する合成サンプル（例: Weight/Length と矛盾する BMI）は、手軽な忠実度チェックになる。
+- **欠損データなし**であるため、生成器や SMOTE に補完ステップは不要である。実データとの差異は補完ノイズではなく、純粋に生成モデルに由来する。
 
-## Figures
-- `outputs/figures/eda_target_distribution.png` — class counts and imbalance.
-- `outputs/figures/eda_numeric_by_class.png` — boxplots of 10 key numeric features split by class.
-- `outputs/figures/eda_correlation_heatmap.png` — numeric correlation matrix.
+## 図
+- `outputs/figures/eda_target_distribution.png` — クラス数と不均衡。
+- `outputs/figures/eda_numeric_by_class.png` — クラス別に分割した主要な数値特徴量10件の箱ひげ図。
+- `outputs/figures/eda_correlation_heatmap.png` — 数値相関行列。

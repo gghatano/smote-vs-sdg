@@ -285,70 +285,80 @@ def generate_report(fold_df, config, meta, schema, out: OutputPaths,
         if v is None or pd.isna(smote_mean):
             return "n/a"
         d = v - smote_mean
-        return f"{v:.3f} ({'+' if d>=0 else ''}{d:.3f} vs SMOTE)"
+        return f"{v:.3f}（SMOTE比 {'+' if d>=0 else ''}{d:.3f}）"
 
     quality_df = pd.DataFrame(quality_rows) if quality_rows else pd.DataFrame()
 
     lines: list[str] = []
     A = lines.append
-    A("# Experiment Report: Z-Alizadeh Sani Imbalanced Classification\n")
-    A(f"*Config: `{config.get('_config_name','')}` | CV: {cv.get('n_splits')}×{cv.get('n_repeats')} "
-      f"= {n_runs} folds | label orientation: **{meta.label_orientation}** "
-      f"(positive = `{meta.positive_label}`, the minority class).*\n")
+    A("# 実験レポート: Z-Alizadeh Sani データセットの不均衡分類\n")
+    A(f"*設定: `{config.get('_config_name','')}` | CV: {cv.get('n_splits')}×{cv.get('n_repeats')} "
+      f"= {n_runs} folds | ラベル方向: **{meta.label_orientation}** "
+      f"(正例 = `{meta.positive_label}`、少数クラス)。*\n")
 
-    A("## 1. Dataset Summary\n")
-    A(f"- Records: **{meta.n_records}**, raw features: **{meta.n_features}** "
-      f"(source: `{meta.source}`)")
-    A(f"- Target `{meta.target_column}` class counts: {meta.class_counts}")
-    A(f"- Imbalance: minority = `{meta.positive_label}`; modelled as the positive class (y=1).")
-    A(f"- Feature typing: {len(schema.numerical)} numerical, {len(schema.categorical)} categorical, "
-      f"{len(schema.dropped)} dropped (zero-variance: {', '.join(schema.dropped) or 'none'}).")
-    A("- Missing values: dataset is essentially complete; median/most-frequent imputation is fit per fold.\n")
+    A("## 0. エグゼクティブサマリー\n")
+    A(f"リーク防止の {cv.get('n_splits')}×{cv.get('n_repeats')} 反復層化CVのもとで、"
+      f"{len(config['sampling']['methods'])}種類のデータ拡張戦略 × {len(config['models'])}種類の分類器を比較した。"
+      f"主要指標 **PR-AUC（Average Precision）** では **{g_primary.index[0]} が1位（{_fmt(g_primary.iloc[0])}）** となり、"
+      f"SMOTE（{_fmt(smote_mean)}）を基準に各手法を評価した。\n")
+    A("- 総合ランキング上位: "
+      + "、".join(f"`{m}`（{_fmt(v)}）" for m, v in list(g_primary.items())[:3]) + "。")
+    A(f"- 判定パターン: **{pattern}** — {pattern_short}。")
+    A("- 詳細な数値・統計検定・合成品質・記憶（メモライゼーション）リスクは、以降のタブ/セクションを参照。\n")
 
-    A("## 2. Experimental Design\n")
-    A(f"- **CV**: RepeatedStratifiedKFold, {cv.get('n_splits')} splits × {cv.get('n_repeats')} repeats "
-      f"(random_state={cv.get('random_state')}).")
-    A(f"- **Models**: {', '.join(config['models'])}.")
-    A(f"- **Sampling methods**: {', '.join(config['sampling']['methods'])}.")
-    A(f"- **Sampling ratios**: {config['sampling']['ratios']} (minority/majority after augmentation).")
-    A("- **Leakage prevention**: imputation, encoding, scaling, resampling and synthetic "
-      "generation are all fit **inside each training fold only**; the test fold is untouched. "
-      "Synthesizers are fit on the training fold and re-used across models (never re-fit per model).\n")
+    A("## 1. データセット概要\n")
+    A(f"- レコード数: **{meta.n_records}**、生の特徴量数: **{meta.n_features}** "
+      f"(ソース: `{meta.source}`)")
+    A(f"- ターゲット `{meta.target_column}` のクラス数: {meta.class_counts}")
+    A(f"- 不均衡: 少数クラス = `{meta.positive_label}`。これを正例(y=1)としてモデル化。")
+    A(f"- 特徴量型: 数値 {len(schema.numerical)} / カテゴリ {len(schema.categorical)} / "
+      f"削除 {len(schema.dropped)}（分散ゼロ: {', '.join(schema.dropped) or 'なし'}）。")
+    A("- 欠損値: データセットはほぼ完全。中央値/最頻値補完を fold ごとに fit する。\n")
 
-    A("## 3. Main Results\n")
-    A(f"Primary metric: **PR-AUC (Average Precision)** — appropriate for the minority-positive task.\n")
-    A(f"**Overall ranking by mean PR-AUC (averaged over models, ratio={fold_df['ratio'].max()}):**\n")
+    A("## 2. 実験設計\n")
+    A(f"- **CV**: RepeatedStratifiedKFold、{cv.get('n_splits')} 分割 × {cv.get('n_repeats')} 反復 "
+      f"(random_state={cv.get('random_state')})。")
+    A(f"- **モデル**: {', '.join(config['models'])}。")
+    A(f"- **サンプリング手法**: {', '.join(config['sampling']['methods'])}。")
+    A(f"- **サンプリング比率**: {config['sampling']['ratios']}（拡張後の 少数/多数 比）。")
+    A("- **リーク防止**: 補完・エンコーディング・スケーリング・リサンプリング・合成生成は、"
+      "**すべて各 training fold 内でのみ** fit する。test fold は一切使用しない。"
+      "合成生成器は training fold で1回学習し、モデル間で再利用する（モデルごとに再学習しない）。\n")
+
+    A("## 3. 主要な結果\n")
+    A("主要指標: **PR-AUC（Average Precision）** — 少数クラスを正例とするタスクに適切。\n")
+    A(f"**平均 PR-AUC による総合ランキング（モデル平均、ratio={fold_df['ratio'].max()}）:**\n")
     A(overall_tbl + "\n")
-    A("**Best (method, model) by metric:**\n")
-    A("Best by PR-AUC:\n\n" + _best_table(agg, "average_precision", True) + "\n")
-    A("Best by Balanced Accuracy:\n\n" + _best_table(agg, "balanced_accuracy", True) + "\n")
-    A("Best by Brier score (lower better):\n\n" + _best_table(agg, "brier_score", False) + "\n")
-    A("Best by Recall@Precision≥0.80:\n\n" + _best_table(agg, "recall_at_prec_80", True) + "\n")
-    A("\nFigures: `pr_auc_boxplot.png`, `roc_auc_boxplot.png`, `brier_score_boxplot.png`, "
-      "`balanced_accuracy_boxplot.png`, `topk_precision.png`.\n")
+    A("**指標別の最良 (method, model):**\n")
+    A("PR-AUC による最良:\n\n" + _best_table(agg, "average_precision", True) + "\n")
+    A("Balanced Accuracy による最良:\n\n" + _best_table(agg, "balanced_accuracy", True) + "\n")
+    A("Brier スコアによる最良（小さいほど良い）:\n\n" + _best_table(agg, "brier_score", False) + "\n")
+    A("Recall@Precision≥0.80 による最良:\n\n" + _best_table(agg, "recall_at_prec_80", True) + "\n")
+    A("\n図: `pr_auc_boxplot.png`, `roc_auc_boxplot.png`, `brier_score_boxplot.png`, "
+      "`balanced_accuracy_boxplot.png`, `topk_precision.png`。\n")
 
-    A("## 4. SMOTE vs Synthetic Generation\n")
-    A(f"Reference SMOTE mean PR-AUC = **{_fmt(smote_mean)}**. Per-method mean PR-AUC:\n")
+    A("## 4. SMOTE と合成生成の比較\n")
+    A(f"基準となる SMOTE の平均 PR-AUC = **{_fmt(smote_mean)}**。手法別の平均 PR-AUC:\n")
     for m in ["smote", "smotenc", "borderline_smote", "adasyn", "gaussian_copula", "ctgan", "tvae"]:
         if m in g_primary.index:
             A(f"- `{m}`: {_delta(m)}")
     A("")
     if not stats.empty:
-        A("**Paired comparison vs SMOTE (Wilcoxon signed-rank, per fold; PR-AUC):**\n")
+        A("**SMOTE とのペア比較（Wilcoxon 符号順位検定、fold 単位、PR-AUC）:**\n")
         s = stats[stats["metric"] == "average_precision"].sort_values("mean_diff", ascending=False)
         A("| method | model | mean_diff | p_value | n |\n|---|---|---|---|---|")
         for r in s.itertuples():
             A(f"| {r.compared_method} | {r.model} | {_fmt(r.mean_diff)} | {_fmt(r.p_value)} | {r.n_folds} |")
-        A("\n*CV folds are not fully independent; treat p-values as indicative, not confirmatory.*\n")
+        A("\n*CV fold は完全独立ではないため、p 値は確定的ではなく示唆的なものとして扱う。*\n")
     # failure cases
     fails = fold_df[fold_df["n_synthetic"].fillna(0) == 0]
-    A(f"- Folds where an augmentation produced no synthetic rows (skipped/failed): "
-      f"see `fold_metrics.csv` (n_synthetic=0 rows).\n")
+    A("- 合成行が生成されなかった（スキップ/失敗した）fold: "
+      "`fold_metrics.csv` の n_synthetic=0 行を参照。\n")
 
-    A("## 5. Synthetic Data Quality\n")
+    A("## 5. 合成データの品質\n")
     if not quality_df.empty:
         fcols = [c for c in ["overall_quality", "column_shapes", "column_pair_trends"] if c in quality_df.columns]
-        A("**Fidelity (SDMetrics, minority synthetic vs minority real, fold 0):**\n")
+        A("**忠実度(fidelity)（SDMetrics、少数クラスの合成 vs 実データ、fold 0）:**\n")
         A("| method | " + " | ".join(fcols) + " |")
         A("|---|" + "---|" * len(fcols))
         for r in quality_df.itertuples():
@@ -357,48 +367,47 @@ def generate_report(fold_df, config, meta, schema, out: OutputPaths,
         A("")
         pcols = [c for c in ["exact_duplicate_rate", "categorical_quasi_duplicate_rate",
                              "dcr_mean", "dcr_p05", "dcr_below_threshold_rate"] if c in quality_df.columns]
-        A("**Privacy / memorization proxy (NOT a formal guarantee):**\n")
+        A("**プライバシー / 記憶（メモライゼーション）代理指標（正式な保証ではない）:**\n")
         A("| method | " + " | ".join(pcols) + " |")
         A("|---|" + "---|" * len(pcols))
         for r in quality_df.itertuples():
             A("| " + getattr(r, "method") + " | " +
               " | ".join(_fmt(getattr(r, c, float('nan'))) for c in pcols) + " |")
-        A("\nFigure: `nn_distance_distribution.png` (distance-to-closest-record distribution).\n")
+        A("\n図: `nn_distance_distribution.png`（最近傍実レコードまでの距離の分布）。\n")
     else:
-        A("Synthetic-quality metrics were not computed for this configuration "
-          "(no SDV methods, or quality disabled).\n")
+        A("この設定では合成品質の指標は計算されていません"
+          "（SDV 手法がない、または品質評価が無効）。\n")
 
-    A("## 6. Calibration Analysis\n")
-    A("Brier score and ECE are computed on raw model probabilities in every fold "
-      "(see Main Results / boxplots). Reliability curves per method are in "
-      "`calibration_curves.png`. Probabilities can additionally be recalibrated with "
-      "Platt scaling / isotonic regression fit inside the training fold "
-      "(`cad_synth.calibration.compare_calibration`).\n")
+    A("## 6. 確率校正（キャリブレーション）\n")
+    A("Brier スコアと ECE は、各 fold の生の予測確率に対して計算する"
+      "（主要な結果／箱ひげ図を参照）。手法別の信頼性曲線は "
+      "`calibration_curves.png` にある。確率はさらに、training fold 内で fit した "
+      "Platt スケーリング / isotonic 回帰によって再校正できる"
+      "（`cad_synth.calibration.compare_calibration`）。\n")
 
-    A("## 7. Interpretation\n")
-    A(f"- **Outcome pattern: {pattern}** — {pattern_short}.")
+    A("## 7. 解釈\n")
+    A(f"- **判定パターン: {pattern}** — {pattern_short}。")
     A(f"  > {PATTERN_TEXT[pattern]}")
-    A(f"- Top method by PR-AUC: **{g_primary.index[0]}** ({_fmt(g_primary.iloc[0])}); "
-      f"SMOTE = {_fmt(smote_mean)}.")
-    A("- Whether synthetic generation helped: compare the per-method deltas above. Improvements "
-      "of a few thousandths of PR-AUC that fall within overlapping CIs should be read as "
-      "**no reliable difference** at n=303.")
-    A("- Stability: with repeated CV, prefer methods whose CI excludes the SMOTE mean.\n")
+    A(f"- PR-AUC による最良手法: **{g_primary.index[0]}**（{_fmt(g_primary.iloc[0])}）; "
+      f"SMOTE = {_fmt(smote_mean)}。")
+    A("- 合成生成が寄与したか: 上記の手法別デルタを比較する。CI が重なる範囲に収まる "
+      "数千分の一程度の PR-AUC 改善は、n=303 では **信頼できる差ではない** と解釈する。")
+    A("- 安定性: 反復 CV では、CI が SMOTE の平均を含まない手法を優先する。\n")
 
-    A("## 8. Limitations\n")
-    A("- Small dataset (n=303): deep generative models (CTGAN/TVAE) are data-starved; treat their "
-      "results cautiously and inspect duplicate / nearest-neighbour risk.")
-    A("- Class-orientation: the minority is `Normal`, not `CAD`; oversampling `Normal` does not "
-      "directly improve CAD detection sensitivity.")
-    A("- No formal privacy guarantee; privacy metrics are proxies only.")
-    A("- Public benchmark only; **no** claim of diagnostic validity, clinical usefulness or "
-      "deployability is made.\n")
+    A("## 8. 制約\n")
+    A("- 小規模データ（n=303）: 深層生成モデル（CTGAN/TVAE）はデータ不足。結果は慎重に扱い、"
+      "重複／最近傍リスクを点検する。")
+    A("- クラス方向: 少数クラスは `CAD` ではなく `Normal`。`Normal` のオーバーサンプリングは "
+      "CAD 検出感度を直接改善しない。")
+    A("- 正式なプライバシー保証はない。プライバシー指標は代理に過ぎない。")
+    A("- 公開ベンチマークのみ。診断的有効性・臨床的有用性・実運用可能性についての"
+      "**いかなる主張も行わない**。\n")
 
-    A("## 9. Next Steps\n")
-    A("- Run `configs/full.yaml` (5×20 CV, full method/model grid incl. LightGBM & SVM).")
-    A("- Add Borderline-SMOTE/SVM-SMOTE deltas and per-ratio sweeps (0.5 / 0.75 / 1.0).")
-    A("- Add TabDDPM (optional) and compare diffusion vs copula on the same folds.")
-    A("- Evaluate `cad_positive` orientation as a sensitivity analysis.\n")
+    A("## 9. 今後のステップ\n")
+    A("- `configs/full.yaml` を実行（5×20 CV、LightGBM/SVM を含む全手法・全モデルのグリッド）。")
+    A("- Borderline-SMOTE/SVM-SMOTE のデルタと比率スイープ（0.5 / 0.75 / 1.0）を追加。")
+    A("- TabDDPM（任意）を追加し、同一 fold で拡散モデルと copula を比較。")
+    A("- 感度分析として `cad_positive` 方向も評価。\n")
 
     report_path = out.reports / "experiment_report.md"
     report_path.write_text("\n".join(lines))

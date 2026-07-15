@@ -1,42 +1,20 @@
-# Experiment Report: Z-Alizadeh Sani Imbalanced Classification
+# 実験レポート: Z-Alizadeh Sani データセットの不均衡分類
 
-*Config: `report.yaml` | CV: 5×5 = 25 folds | label orientation: **normal_positive** (positive = `Normal`, the minority class).*
+*設定: `report.yaml` | CV: 5×5 = 25 folds | ラベル方向: **normal_positive**（正例 = `Normal`、少数クラス）。*
 
-## 0. Executive Summary
+## 0. エグゼクティブサマリー
 
-**Headline:** Among 9 augmentation strategies × 3 classifiers under leakage-safe 5×5
-repeated stratified CV (675 fold evaluations), **TVAE ranked #1 by PR-AUC (0.854),
-ahead of SMOTE (0.831) and a strong no-augmentation baseline (0.845)** — but
-**TVAE's edge is confounded by memorization** and should be read with caution.
+**要点:** リーク防止の5×5反復層化CV（675 fold評価）のもとで、9種類のデータ拡張戦略 × 3種類の分類器を比較した結果、**PR-AUCでは TVAE が1位（0.854）となり、SMOTE（0.831）および強力な無拡張ベースライン（0.845）を上回った**。ただし、**TVAE の優位は記憶（メモライゼーション）によって交絡しており**、慎重に解釈すべきである。
 
-Key findings (all numbers from `outputs/metrics/`):
+主な知見（すべての数値は `outputs/metrics/` に基づく）:
 
-1. **TVAE wins on utility, but partly by copying real records.** TVAE beats SMOTE on
-   PR-AUC for all three models (paired Wilcoxon p = 1.6e-4 LR, 0.026 RF, 0.019 XGB).
-   However its synthetic minority rows are the *least* private: distance-to-closest-record
-   mean = **3.84** (vs 6.17 for Gaussian Copula, 7.03 for CTGAN), **39% of TVAE rows fall
-   below the DCR threshold**, and **55% are categorical quasi-duplicates** of a real patient.
-   The apparent gain is therefore inflated by near-duplication of training data — exactly the
-   small-data memorization risk hypothesised in H3.
-2. **Augmentation barely beats doing nothing.** `none` ranks #2 (0.845). The data is already
-   fairly separable (ROC-AUC ≈ 0.93), so resampling the `Normal` minority adds little. At
-   n=303, a well-regularised baseline is hard to beat *reliably and safely*.
-3. **Gaussian Copula did NOT beat SMOTE** (0.820 < 0.831), contradicting the prior expectation
-   (H2). It is the *most honest* generator (0 exact/0 quasi-duplicates, highest DCR 6.17) and is
-   competitive on **balanced accuracy** (best single cell: GC + random_forest = 0.851), but its
-   PR-AUC utility is lower; paired tests show no significant difference vs SMOTE for RF/XGB and a
-   *loss* for logistic regression.
-4. **CTGAN is clearly worst** (0.782), significantly below SMOTE for every model — a textbook
-   case of a deep GAN being data-starved at n=303.
-5. **SMOTE-family methods cluster near the baseline**; `smotenc` (mixed-type aware) is the best of
-   them (0.843) and the safest "real" improvement signal.
+1. **TVAE は有用性(utility)で勝るが、その一部は実レコードのコピーによるもの。** TVAE は3モデルすべてで PR-AUC において SMOTE を上回る（ペアWilcoxon p = 1.6e-4 LR、0.026 RF、0.019 XGB）。しかし、その合成少数クラス行は*最も*プライバシー性が低い。最近傍実レコードまでの距離の平均 = **3.84**（Gaussian Copula の 6.17、CTGAN の 7.03 と比較）、**TVAE 行の39%が DCR 閾値を下回り**、**55%が実患者のカテゴリ準重複**である。したがって、見かけの利得は学習データの準重複によって水増しされている。これはまさに H3 で仮説とした小規模データにおける記憶リスクである。
+2. **データ拡張は無拡張をかろうじて上回るのみ。** `none` は2位（0.845）。データはすでにかなり分離可能であり（ROC-AUC ≈ 0.93）、`Normal` 少数クラスのリサンプリングはほとんど寄与しない。n=303 では、適切に正則化されたベースラインを*信頼性高く安全に*上回ることは難しい。
+3. **Gaussian Copula は SMOTE を上回らなかった**（0.820 < 0.831）。これは事前の期待（H2）と矛盾する。Gaussian Copula は*最も正直な*生成器であり（完全重複0/準重複0、DCR 最高値 6.17）、**balanced accuracy** では競争力がある（最良の単一セル: GC + random_forest = 0.851）。しかし PR-AUC の有用性は低く、ペア検定では RF/XGB に対して SMOTE との有意差はなく、ロジスティック回帰では*劣位*であった。
+4. **CTGAN は明確に最下位**（0.782）であり、すべてのモデルで SMOTE を有意に下回る。これは n=303 でデータ不足に陥った深層GANの典型例である。
+5. **SMOTE系の手法はベースライン付近に集まる**。`smotenc`（混合型に対応）はその中で最良（0.843）であり、最も安全な「実質的な」改善シグナルである。
 
-**Bottom line (nuanced Pattern B → C):** The single method that statistically outperforms SMOTE
-(TVAE) does so partly through memorization, while the *safe* generators (Gaussian Copula, CTGAN)
-do **not** beat SMOTE. The defensible conclusion for this dataset is that **at n=303, synthetic
-generation does not deliver a clean, safe win over SMOTE or even over no augmentation** — the
-utility/fidelity/privacy trade-off (H4) dominates. Use `smotenc` or `class_weight` for a simple,
-safe baseline; treat TVAE's headline number as memorization-confounded, not a clinical signal.
+**結論（ニュアンスを含むパターンB → C）:** SMOTE を統計的に上回る唯一の手法（TVAE）は、その一部を記憶によって達成しており、一方で*安全な*生成器（Gaussian Copula、CTGAN）は SMOTE を**上回らない**。このデータセットに対する妥当な結論は、**n=303 では合成生成が SMOTE や無拡張に対してクリーンかつ安全な優位をもたらさない**ということであり、有用性(utility)/忠実度(fidelity)/プライバシーのトレードオフ（H4）が支配的である。単純で安全なベースラインとしては `smotenc` または `class_weight` を用いるべきであり、TVAE のヘッドライン数値は臨床的シグナルではなく記憶に交絡したものとして扱うべきである。
 
 > 日本語要約: 9手法×3分類器・リーク防止5×5 CV（計675評価）で **PR-AUC 最良は TVAE (0.854)**。
 > ただし TVAE は合成行の **DCR が最小(3.84)・39%が閾値内・カテゴリ準重複55%** と実データを強く
@@ -46,27 +24,27 @@ safe baseline; treat TVAE's headline number as memorization-confounded, not a cl
 > もたらすとは言えない（utility と fidelity/privacy のトレードオフが支配的）。実務的には smotenc /
 > class_weight が安全な選択。
 
-## 1. Dataset Summary
+## 1. データセット概要
 
-- Records: **303**, raw features: **55** (source: `local_snapshot`)
-- Target `Cath` class counts: {'Cad': 216, 'Normal': 87}
-- Imbalance: minority = `Normal`; modelled as the positive class (y=1).
-- Feature typing: 20 numerical, 34 categorical, 1 dropped (zero-variance: Exertional CP).
-- Missing values: dataset is essentially complete; median/most-frequent imputation is fit per fold.
+- レコード数: **303**、生の特徴量: **55**（ソース: `local_snapshot`）
+- ターゲット `Cath` のクラス数: {'Cad': 216, 'Normal': 87}
+- 不均衡: 少数クラス = `Normal`。正例（y=1）としてモデル化。
+- 特徴量の型: 数値20、カテゴリ34、1つ削除（分散ゼロ: Exertional CP）。
+- 欠損値: データセットはほぼ完全。中央値/最頻値による補完を fold ごとにフィット。
 
-## 2. Experimental Design
+## 2. 実験設計
 
-- **CV**: RepeatedStratifiedKFold, 5 splits × 5 repeats (random_state=42).
-- **Models**: logistic_regression, random_forest, xgboost.
-- **Sampling methods**: none, class_weight_balanced, smote, smotenc, borderline_smote, adasyn, gaussian_copula, ctgan, tvae.
-- **Sampling ratios**: [1.0] (minority/majority after augmentation).
-- **Leakage prevention**: imputation, encoding, scaling, resampling and synthetic generation are all fit **inside each training fold only**; the test fold is untouched. Synthesizers are fit on the training fold and re-used across models (never re-fit per model).
+- **CV**: RepeatedStratifiedKFold、5分割 × 5反復（random_state=42）。
+- **モデル**: logistic_regression、random_forest、xgboost。
+- **サンプリング手法**: none、class_weight_balanced、smote、smotenc、borderline_smote、adasyn、gaussian_copula、ctgan、tvae。
+- **サンプリング比率**: [1.0]（データ拡張後の少数クラス/多数クラス）。
+- **リーク防止**: 補完、エンコーディング、スケーリング、リサンプリング、合成生成はすべて**各学習fold内でのみ**フィットし、テストfoldには一切触れない。合成器は学習foldでフィットし、モデル間で再利用する（モデルごとに再フィットしない）。
 
-## 3. Main Results
+## 3. 主要な結果
 
-Primary metric: **PR-AUC (Average Precision)** — appropriate for the minority-positive task.
+主要指標: **PR-AUC（Average Precision）** — 少数クラスを正例とするタスクに適切。
 
-**Overall ranking by mean PR-AUC (averaged over models, ratio=1.0):**
+**平均 PR-AUC による総合ランキング（モデル平均、ratio=1.0）:**
 
 | rank | method | mean average_precision |
 |---|---|---|
@@ -80,9 +58,9 @@ Primary metric: **PR-AUC (Average Precision)** — appropriate for the minority-
 | 8 | gaussian_copula | 0.820 |
 | 9 | ctgan | 0.782 |
 
-**Best (method, model) by metric:**
+**指標別の最良（method, model）:**
 
-Best by PR-AUC:
+PR-AUC による最良:
 
 | method | model | ratio | average_precision |
 |---|---|---|---|
@@ -93,7 +71,7 @@ Best by PR-AUC:
 | smotenc | logistic_regression | 1.0 | 0.851 (±0.072) |
 | class_weight_balanced | logistic_regression | 1.0 | 0.850 (±0.073) |
 
-Best by Balanced Accuracy:
+Balanced Accuracy による最良:
 
 | method | model | ratio | balanced_accuracy |
 |---|---|---|---|
@@ -104,7 +82,7 @@ Best by Balanced Accuracy:
 | smotenc | logistic_regression | 1.0 | 0.843 (±0.048) |
 | smote | random_forest | 1.0 | 0.841 (±0.048) |
 
-Best by Brier score (lower better):
+Brier スコアによる最良（低いほど良い）:
 
 | method | model | ratio | brier_score |
 |---|---|---|---|
@@ -115,7 +93,7 @@ Best by Brier score (lower better):
 | tvae | xgboost | 1.0 | 0.105 (±0.031) |
 | smotenc | random_forest | 1.0 | 0.105 (±0.020) |
 
-Best by Recall@Precision≥0.80:
+Recall@Precision≥0.80 による最良:
 
 | method | model | ratio | recall_at_prec_80 |
 |---|---|---|---|
@@ -127,21 +105,21 @@ Best by Recall@Precision≥0.80:
 | none | xgboost | 1.0 | 0.712 (±0.198) |
 
 
-Figures: `pr_auc_boxplot.png`, `roc_auc_boxplot.png`, `brier_score_boxplot.png`, `balanced_accuracy_boxplot.png`, `topk_precision.png`.
+図: `pr_auc_boxplot.png`、`roc_auc_boxplot.png`、`brier_score_boxplot.png`、`balanced_accuracy_boxplot.png`、`topk_precision.png`。
 
-## 4. SMOTE vs Synthetic Generation
+## 4. SMOTE と合成生成の比較
 
-Reference SMOTE mean PR-AUC = **0.831**. Per-method mean PR-AUC:
+参照となる SMOTE の平均 PR-AUC = **0.831**。手法別の平均 PR-AUC:
 
-- `smote`: 0.831 (+0.000 vs SMOTE)
-- `smotenc`: 0.843 (+0.012 vs SMOTE)
-- `borderline_smote`: 0.828 (-0.003 vs SMOTE)
-- `adasyn`: 0.830 (-0.001 vs SMOTE)
-- `gaussian_copula`: 0.820 (-0.011 vs SMOTE)
-- `ctgan`: 0.782 (-0.048 vs SMOTE)
-- `tvae`: 0.854 (+0.023 vs SMOTE)
+- `smote`: 0.831（SMOTE比 +0.000）
+- `smotenc`: 0.843（SMOTE比 +0.012）
+- `borderline_smote`: 0.828（SMOTE比 -0.003）
+- `adasyn`: 0.830（SMOTE比 -0.001）
+- `gaussian_copula`: 0.820（SMOTE比 -0.011）
+- `ctgan`: 0.782（SMOTE比 -0.048）
+- `tvae`: 0.854（SMOTE比 +0.023）
 
-**Paired comparison vs SMOTE (Wilcoxon signed-rank, per fold; PR-AUC):**
+**SMOTE とのペア比較（Wilcoxon 符号順位検定、fold単位、PR-AUC）:**
 
 | method | model | mean_diff | p_value | n |
 |---|---|---|---|---|
@@ -170,13 +148,13 @@ Reference SMOTE mean PR-AUC = **0.831**. Per-method mean PR-AUC:
 | ctgan | xgboost | -0.054 | 0.000 | 25 |
 | ctgan | logistic_regression | -0.061 | 0.000 | 25 |
 
-*CV folds are not fully independent; treat p-values as indicative, not confirmatory.*
+*CV の fold は完全には独立ではない。p値は確証的なものではなく、あくまで参考として扱うこと。*
 
-- Folds where an augmentation produced no synthetic rows (skipped/failed): see `fold_metrics.csv` (n_synthetic=0 rows).
+- データ拡張が合成行を生成しなかった fold（スキップ/失敗）: `fold_metrics.csv`（n_synthetic=0 の行）を参照。
 
-## 5. Synthetic Data Quality
+## 5. 合成データの品質
 
-**Fidelity (SDMetrics, minority synthetic vs minority real, fold 0):**
+**忠実度(fidelity)（SDMetrics、少数クラス合成 vs 少数クラス実データ、fold 0）:**
 
 | method | overall_quality | column_shapes | column_pair_trends |
 |---|---|---|---|
@@ -184,7 +162,7 @@ Reference SMOTE mean PR-AUC = **0.831**. Per-method mean PR-AUC:
 | ctgan | 0.718 | 0.832 | 0.604 |
 | tvae | 0.736 | 0.847 | 0.625 |
 
-**Privacy / memorization proxy (NOT a formal guarantee):**
+**プライバシー / 記憶（メモライゼーション）の代理指標（正式な保証ではない）:**
 
 | method | exact_duplicate_rate | categorical_quasi_duplicate_rate | dcr_mean | dcr_p05 | dcr_below_threshold_rate |
 |---|---|---|---|---|---|
@@ -192,30 +170,30 @@ Reference SMOTE mean PR-AUC = **0.831**. Per-method mean PR-AUC:
 | ctgan | 0.000 | 0.000 | 7.032 | 5.768 | 0.000 |
 | tvae | 0.000 | 0.549 | 3.842 | 3.161 | 0.392 |
 
-Figure: `nn_distance_distribution.png` (distance-to-closest-record distribution).
+図: `nn_distance_distribution.png`（最近傍実レコードまでの距離の分布）。
 
-## 6. Calibration Analysis
+## 6. 確率校正（キャリブレーション）
 
-Brier score and ECE are computed on raw model probabilities in every fold (see Main Results / boxplots). Reliability curves per method are in `calibration_curves.png`. Probabilities can additionally be recalibrated with Platt scaling / isotonic regression fit inside the training fold (`cad_synth.calibration.compare_calibration`).
+Brier スコアと ECE は各 fold の生のモデル確率に対して計算される（主要な結果 / boxplot を参照）。手法別の信頼性曲線は `calibration_curves.png` にある。確率はさらに、学習fold内でフィットした Platt スケーリング / 等調回帰（isotonic regression）で再校正できる（`cad_synth.calibration.compare_calibration`）。
 
-## 7. Interpretation
+## 7. 解釈
 
-- **Outcome pattern: B** — CTGAN / TVAE が SMOTE を上回る.
+- **結果パターン: B** — CTGAN / TVAE が SMOTE を上回る。
   > 非線形な特徴量依存を生成モデルが捉えた可能性がある。ただし、小規模データでの記憶リスクを追加評価する必要がある。
-- Top method by PR-AUC: **tvae** (0.854); SMOTE = 0.831.
-- Whether synthetic generation helped: compare the per-method deltas above. Improvements of a few thousandths of PR-AUC that fall within overlapping CIs should be read as **no reliable difference** at n=303.
-- Stability: with repeated CV, prefer methods whose CI excludes the SMOTE mean.
+- PR-AUC による最良手法: **tvae**（0.854）。SMOTE = 0.831。
+- 合成生成が有効だったかどうか: 上記の手法別デルタを比較する。信頼区間が重なる範囲に収まる数千分の一 PR-AUC 程度の改善は、n=303 では**信頼できる差ではない**と読むべきである。
+- 安定性: 反復 CV では、信頼区間が SMOTE の平均を含まない手法を優先する。
 
-## 8. Limitations
+## 8. 制約
 
-- Small dataset (n=303): deep generative models (CTGAN/TVAE) are data-starved; treat their results cautiously and inspect duplicate / nearest-neighbour risk.
-- Class-orientation: the minority is `Normal`, not `CAD`; oversampling `Normal` does not directly improve CAD detection sensitivity.
-- No formal privacy guarantee; privacy metrics are proxies only.
-- Public benchmark only; **no** claim of diagnostic validity, clinical usefulness or deployability is made.
+- 小規模データセット（n=303）: 深層生成モデル（CTGAN/TVAE）はデータ不足に陥る。結果は慎重に扱い、重複 / 最近傍リスクを点検すべきである。
+- クラス方向: 少数クラスは `CAD` ではなく `Normal` である。`Normal` のオーバーサンプリングは CAD 検出の感度を直接改善するものではない。
+- 正式なプライバシー保証はない。プライバシー指標はあくまで代理指標である。
+- 公開ベンチマークのみを対象としており、診断的妥当性・臨床的有用性・実運用可能性に関するいかなる主張も**行わない**。
 
-## 9. Next Steps
+## 9. 今後のステップ
 
-- Run `configs/full.yaml` (5×20 CV, full method/model grid incl. LightGBM & SVM).
-- Add Borderline-SMOTE/SVM-SMOTE deltas and per-ratio sweeps (0.5 / 0.75 / 1.0).
-- Add TabDDPM (optional) and compare diffusion vs copula on the same folds.
-- Evaluate `cad_positive` orientation as a sensitivity analysis.
+- `configs/full.yaml` を実行する（5×20 CV、LightGBM・SVM を含む全手法/全モデルのグリッド）。
+- Borderline-SMOTE/SVM-SMOTE のデルタと比率別スイープ（0.5 / 0.75 / 1.0）を追加する。
+- TabDDPM（任意）を追加し、同一 fold 上で拡散モデルと copula を比較する。
+- 感度分析として `cad_positive` 方向を評価する。
