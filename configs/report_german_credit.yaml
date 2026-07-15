@@ -1,0 +1,69 @@
+# Comparison run for the german_credit dataset (Issue #7).
+# Mirrors configs/report.yaml (5x5 CV, 9 methods incl. CTGAN/TVAE, 3 models,
+# single augmentation ratio) so results are comparable across datasets.
+dataset:
+  name: german_credit
+  source: local
+  label_orientation: minority_positive
+
+cv:
+  n_splits: 5
+  n_repeats: 5
+  random_state: 42
+
+sampling:
+  ratios: [1.0]
+  default_ratio: 1.0
+  methods:
+    - none
+    - class_weight_balanced
+    - smote
+    - smotenc
+    - borderline_smote
+    - adasyn
+    - gaussian_copula
+    - ctgan
+    - tvae
+
+models:
+  - logistic_regression
+  - random_forest
+  - xgboost
+
+synth:
+  ctgan:
+    epochs: 150
+    batch_size: 60
+  tvae:
+    epochs: 150
+    batch_size: 60
+  max_sample_attempts: 20
+
+metrics:
+  classification:
+    - roc_auc
+    - average_precision
+    - f1
+    - macro_f1
+    - balanced_accuracy
+    - recall
+    - precision
+    - specificity
+    - mcc
+  calibration:
+    - brier_score
+    - ece
+  topk: [0.1, 0.2, 0.3]
+  recall_at_precision: [0.70, 0.80, 0.90]
+
+synthetic_quality:
+  enabled: true
+  duplicate_check: true
+  nearest_neighbor_check: true
+  sdmetrics_quality_report: true
+
+output:
+  directory: outputs/german_credit
+  save_fold_predictions: true
+  save_synthetic_samples: true
+  save_figures: true

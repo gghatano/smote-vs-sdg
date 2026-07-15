@@ -17,7 +17,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from cad_synth.data import load_z_alizadeh_sani  # noqa: E402
+from cad_synth.data import load_dataset  # noqa: E402
 from cad_synth.evaluation import classification_metrics  # noqa: E402
 from cad_synth.models import build_classifier  # noqa: E402
 from cad_synth.preprocessing import build_preprocessor, detect_feature_types  # noqa: E402
@@ -51,9 +51,10 @@ def run(config_path: str) -> None:
     out = resolve_output_paths(config)
 
     ds_cfg = config.get("dataset", {})
-    X, y, meta = load_z_alizadeh_sani(
-        source=ds_cfg.get("source", "uci"),
-        label_orientation=ds_cfg.get("label_orientation", "normal_positive"),
+    X, y, meta = load_dataset(
+        name=ds_cfg.get("name", "z_alizadeh_sani"),
+        source=ds_cfg.get("source", "local"),
+        label_orientation=ds_cfg.get("label_orientation"),
     )
     schema = detect_feature_types(X)
     logger.info(
