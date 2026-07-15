@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT / "outputs" / "reports"
 FIGURES_DIR = ROOT / "outputs" / "figures"
 MAIN_MD = REPORTS_DIR / "experiment_report.md"
+GLOSSARY_MD = REPORTS_DIR / "method_glossary.md"
 ENGINEERING_MD = REPORTS_DIR / "engineering_notes.md"
 PROFILE_MD = REPORTS_DIR / "data_profile.md"
 OUT_HTML = REPORTS_DIR / "experiment_report.html"
@@ -204,6 +205,12 @@ class MarkdownConverter:
 
             # Blank line -> separator
             if not stripped:
+                i += 1
+                continue
+
+            # Thematic break (horizontal rule): a line of only ---, ***, or ___.
+            if re.fullmatch(r"-{3,}|\*{3,}|_{3,}", stripped):
+                html_parts.append("<hr>")
                 i += 1
                 continue
 
@@ -432,8 +439,14 @@ def build_tabs(sections: dict[int, str], figures: dict[str, str]) -> tuple[str, 
         )
         first = False
 
-    # Content tabs from the main report.
+    # Content tabs from the main report. The method-glossary tab is inserted
+    # just before the interpretation tab so that "how each method works" sits
+    # next to the results that compare them.
     for tab_id, label, nums in TAB_LAYOUT:
+        if tab_id == "interpret" and GLOSSARY_MD.is_file():
+            conv = MarkdownConverter(figures)
+            add_panel("methods", "手法の解説",
+                      conv.convert(GLOSSARY_MD.read_text(encoding="utf-8")))
         md = "\n\n".join(sections[n] for n in nums if n in sections)
         if not md.strip():
             continue
@@ -578,6 +591,11 @@ p { margin: .7rem 0; }
   border: none;
   border-top: 2px dashed var(--border);
   margin: 2.4rem 0 1.6rem;
+}
+.panel hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
 }
 
 code {
@@ -780,7 +798,7 @@ def main() -> int:
   </div>
 </div>
 <footer class="report-footer">
-  <div><code>experiment_report.md</code> ・ <code>engineering_notes.md</code> ・ <code>data_profile.md</code> から生成</div>
+  <div><code>experiment_report.md</code> ・ <code>method_glossary.md</code> ・ <code>engineering_notes.md</code> ・ <code>data_profile.md</code> から生成</div>
   <div class="note">{html.escape(DATASET_NOTE)}</div>
 </footer>
 <script>{JS}</script>
